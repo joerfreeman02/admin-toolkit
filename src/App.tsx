@@ -176,7 +176,7 @@ export default function App() {
       <main>
         {view === "home" && (
           <section className="hero">
-            <p className="eyebrow">NEXUS 1.0.2</p>
+            <p className="eyebrow">NEXUS 1.0.3</p>
             <h1>Monthly timesheets turned into clear, ready-to-use reports.</h1>
             <p>
               NEXUS checks the month&apos;s timesheets, helps with anything it
@@ -222,20 +222,20 @@ export default function App() {
             <h2>Build information</h2>
             <dl>
               <dt>Product</dt>
-              <dd>NEXUS 1.0.2</dd>
+              <dd>NEXUS 1.0.3</dd>
               <dt>Module</dt>
               <dd>TIME 1.0.0</dd>
               <dt>Build</dt>
               <dd>{__BUILD_ID__}</dd>
               <dt>Release</dt>
-              <dd>Production 1.0.2</dd>
+              <dd>Candidate 1.0.3</dd>
             </dl>
           </section>
         )}
       </main>
       <footer>
         <button onClick={nav("diagnostics")}>
-          NEXUS 1.0.2 · TIME 1.0.0 · {__BUILD_ID__}
+          NEXUS 1.0.3 · TIME 1.0.0 · {__BUILD_ID__}
         </button>
         <span>Created by Joe Freeman</span>
         <span>Files remain on this workstation.</span>

@@ -256,6 +256,14 @@ function ProjectDetail({
     0;
   const carried =
     project?.carriedHours.filter((item) => item.employee === employee) ?? [];
+  const colleagueCarried =
+    project?.carriedHours.filter(
+      (item) =>
+        item.employee !== employee &&
+        (allDepartments ||
+          item.department === "Mixed" ||
+          (department !== undefined && item.department === department)),
+    ) ?? [];
   const totalRelevant =
     current + carried.reduce((sum, item) => sum + item.hours, 0);
   const grossTotal =
@@ -299,6 +307,21 @@ function ProjectDetail({
                   h
                 </p>
               ))}
+            </>
+          )}
+          {!!colleagueCarried.length && (
+            <>
+              <h4>Relevant colleagues’ historical carried hours</h4>
+              <ul>
+                {colleagueCarried.map((item, index) => (
+                  <li
+                    key={`${item.employee}|${item.originatingMonth}|${index}`}
+                  >
+                    {item.employee} — carried from {item.originatingMonth} —{" "}
+                    {item.hours.toFixed(2)}h
+                  </li>
+                ))}
+              </ul>
             </>
           )}
           <p>
