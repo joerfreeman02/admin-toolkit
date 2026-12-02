@@ -1,9 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 import { Buffer } from "node:buffer";
+import { webcrypto } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import ExcelJS from "exceljs";
 import * as XLSX from "xlsx";
+import type { PublicDataset } from "../../src/domain";
+import { encryptEmployeeDataset } from "../../src/publication";
 
 const realCarryFixturePaths = {
   register: process.env.NEXUS_ACCEPTANCE_REGISTER,
@@ -53,6 +56,16 @@ async function installPublicationApi(page: Page) {
       body: "{}",
     });
   });
+}
+
+async function publishEmployeeViewer(page: Page) {
+  const publish = page.getByRole("button", { name: "Publish Employee Viewer" });
+  await publish.click();
+  const publishingCode = page.getByLabel("NEXUS admin code for publishing");
+  if (await publishingCode.isVisible()) {
+    await publishingCode.fill("admin-code");
+    await publish.click();
+  }
 }
 
 function syntheticTimesheet(
@@ -541,6 +554,9 @@ async function configureAdmin(
     .click();
   await page.getByLabel("Access code").fill("admin-code");
   await page.getByRole("button", { name: "Unlock NEXUS" }).click();
+  await expect(
+    page.getByText(/Add the month's files, review anything NEXUS/),
+  ).toBeVisible();
   await page.evaluate(() => {
     localStorage.setItem(
       "eas-admin-employee-register-v1",
@@ -722,7 +738,7 @@ test("landing, public viewer and production build information are available", as
   await expect(unallocated).not.toHaveAttribute("open", "");
   await unallocated.getByText("Show unallocated TPCs").click();
   await expect(page.getByText(/tell the Office Manager/)).toBeVisible();
-  await page.getByRole("button", { name: /NEXUS 1.0.2/ }).click();
+  await page.getByRole("button", { name: /NEXUS 1.0.3/ }).click();
   await expect(page.getByText("Build information")).toBeVisible();
   await expect(page.getByText("TIME 1.0.0", { exact: true })).toBeVisible();
 });
@@ -1487,7 +1503,7 @@ test("Previous FY Unknown carry clears the softlock and remains visible as Unkno
   token = await page.locator(".one-time-token code").innerText();
   expect(token).not.toBe(originalToken);
   await page.getByText(/I confirm this month is ready to publish/).click();
-  await page.getByRole("button", { name: "Publish Employee Viewer" }).click();
+  await publishEmployeeViewer(page);
   const link = await page
     .getByLabel("Encrypted employee-view link")
     .inputValue();
@@ -1538,7 +1554,7 @@ test("Employee Viewer excludes closed and expired carry lifecycles while retaini
     .click();
   const token = await page.locator(".one-time-token code").innerText();
   await page.getByText(/I confirm this month is ready to publish/).click();
-  await page.getByRole("button", { name: "Publish Employee Viewer" }).click();
+  await publishEmployeeViewer(page);
   const link = await page
     .getByLabel("Encrypted employee-view link")
     .inputValue();
@@ -1829,7 +1845,7 @@ test("TPC workbook persists, reviews one item at a time, and publishes only outs
     .click();
   const token = await page.locator(".one-time-token code").innerText();
   await page.getByText(/I confirm this month is ready to publish/).click();
-  await page.getByRole("button", { name: "Publish Employee Viewer" }).click();
+  await publishEmployeeViewer(page);
   const link = await page
     .getByLabel("Encrypted employee-view link")
     .inputValue();
@@ -1871,7 +1887,7 @@ test("encrypted employee publication rejects the wrong token and opens with the 
     .click();
   const token = await page.locator(".one-time-token code").innerText();
   await page.getByText(/I confirm this month is ready to publish/).click();
-  await page.getByRole("button", { name: "Publish Employee Viewer" }).click();
+  await publishEmployeeViewer(page);
   const link = await page
     .getByLabel("Encrypted employee-view link")
     .inputValue();
@@ -1900,9 +1916,199 @@ test("encrypted employee publication rejects the wrong token and opens with the 
   await expect(page.getByText(/Training|Holiday|Sick Leave/)).toHaveCount(0);
   expect(
     await page.evaluate(() =>
-      localStorage.getItem("eas-employee-viewer-token-v1"),
+      JSON.parse(
+        localStorage.getItem("eas-employee-viewer-keyring-v2") ?? "[]",
+      ),
     ),
-  ).toBe(token);
+  ).toContain(token);
+});
+
+test("NEXUS 1.0.2 encrypted publications show relevant historical colleague hours without changing personal totals", async ({
+  page,
+}) => {
+  Object.defineProperty(globalThis, "crypto", {
+    value: webcrypto,
+    configurable: true,
+  });
+  const dataset: PublicDataset = {
+    month: "2026-11",
+    employees: [
+      { employee: "Synthetic Employee", department: "Transport" },
+      { employee: "Synthetic Transport Colleague", department: "Transport" },
+      { employee: "Synthetic Mixed Colleague", department: "Mixed" },
+      { employee: "Synthetic Other Department", department: "Drainage" },
+      { employee: "Synthetic Optional Department", department: "Drainage" },
+    ],
+    projects: [
+      {
+        code: "SYN-100",
+        description: "Synthetic Historical Hours Project",
+        contributors: [
+          {
+            employee: "Synthetic Employee",
+            department: "Transport",
+            hours: 9.75,
+          },
+          {
+            employee: "Synthetic Transport Colleague",
+            department: "Transport",
+            hours: 6,
+          },
+          {
+            employee: "Synthetic Other Department",
+            department: "Drainage",
+            hours: 3,
+          },
+        ],
+        carriedHours: [
+          {
+            employee: "Synthetic Employee",
+            department: "Transport",
+            originatingMonth: "2026-10",
+            hours: 2,
+          },
+          {
+            employee: "Synthetic Transport Colleague",
+            department: "Transport",
+            originatingMonth: "2026-08",
+            hours: 1,
+          },
+          {
+            employee: "Synthetic Mixed Colleague",
+            department: "Mixed",
+            originatingMonth: "2026-09",
+            hours: 0.4,
+          },
+          {
+            employee: "Synthetic Mixed Colleague",
+            department: "Mixed",
+            originatingMonth: "2026-10",
+            hours: 0.6,
+          },
+          {
+            employee: "Synthetic Other Department",
+            department: "Drainage",
+            originatingMonth: "2026-08",
+            hours: 5,
+          },
+          {
+            employee: "Synthetic Optional Department",
+            originatingMonth: "2026-08",
+            hours: 7,
+          },
+        ],
+        outstandingTpcs: [
+          {
+            originatingMonth: "2026-11",
+            supplier: "Synthetic Outstanding Supplier",
+            description: "Synthetic outstanding cost",
+            net: { kind: "amount", amount: 10 },
+            vat: { kind: "amount", amount: 2 },
+            gross: { kind: "amount", amount: 12 },
+          },
+        ],
+        total: 18.75,
+      },
+      {
+        code: "SYN-200",
+        description: "Synthetic Project Without Historical Colleague Hours",
+        contributors: [
+          {
+            employee: "Synthetic Employee",
+            department: "Transport",
+            hours: 1.25,
+          },
+        ],
+        carriedHours: [],
+        outstandingTpcs: [],
+        total: 1.25,
+      },
+    ],
+    statuses: [],
+    tpcLoaded: true,
+    unallocatedTpcs: [],
+  };
+  const token = "synthetic-nexus-1.0.2-code";
+  const publication = await encryptEmployeeDataset(dataset, token);
+  const id = "2026-11-SyntheticNexus102";
+  await page.route(
+    `**/employee-publications-api/v1/publications/${id}`,
+    (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(publication),
+      }),
+  );
+  await page.goto(`./#employee-viewer=${id}`);
+  await page.getByLabel("Employee Viewer token").fill(token);
+  await page.getByRole("button", { name: "Open approved month" }).click();
+
+  await expect(
+    page.getByRole("heading", { name: "Synthetic Historical Hours Project" }),
+  ).toBeVisible();
+  await expect(page.getByText("Synthetic Employee: 9.75h")).toBeVisible();
+  await expect(page.getByText(/Carried from 2026-10 — 2\.00h/)).toBeVisible();
+  await expect(page.getByText("Total relevant hours — 11.75h")).toBeVisible();
+  await expect(page.getByText("11.75 hrs relevant")).toBeVisible();
+  await expect(
+    page.getByText(
+      "Synthetic Transport Colleague — carried from 2026-08 — 1.00h",
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Synthetic Mixed Colleague — carried from 2026-09 — 0.40h"),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Synthetic Mixed Colleague — carried from 2026-10 — 0.60h"),
+  ).toBeVisible();
+  const historicalColleagues = page
+    .getByRole("heading", {
+      name: "Relevant colleagues’ historical carried hours",
+    })
+    .locator("xpath=following-sibling::ul[1]");
+  await expect(
+    historicalColleagues.getByText(/Synthetic Other Department/),
+  ).toHaveCount(0);
+  await expect(
+    historicalColleagues.getByText(/Synthetic Optional Department/),
+  ).toHaveCount(0);
+  await expect(page.getByText(/6\.00h/)).toBeVisible();
+  await expect(page.getByText("Synthetic Outstanding Supplier")).toBeVisible();
+
+  await page.getByLabel("View all departments").check();
+  await expect(
+    historicalColleagues.getByText(
+      "Synthetic Other Department — carried from 2026-08 — 5.00h",
+    ),
+  ).toBeVisible();
+  await expect(
+    historicalColleagues.getByText(
+      "Synthetic Optional Department — carried from 2026-08 — 7.00h",
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/Synthetic Other Department — 3\.00h/),
+  ).toBeVisible();
+  await expect(page.getByText("Total relevant hours — 11.75h")).toBeVisible();
+  await expect(page.getByText("11.75 hrs relevant")).toBeVisible();
+
+  await page
+    .getByRole("button", {
+      name: /Synthetic Project Without Historical Colleague Hours/,
+    })
+    .click();
+  await expect(
+    page.getByRole("heading", {
+      name: "Synthetic Project Without Historical Colleague Hours",
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", {
+      name: "Relevant colleagues’ historical carried hours",
+    }),
+  ).toHaveCount(0);
+  await expect(page.getByText("Total relevant hours — 1.25h")).toBeVisible();
 });
 
 test("admin route gates, remembered state survives reload, and logout revokes it", async ({
