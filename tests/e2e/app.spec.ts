@@ -58,6 +58,16 @@ async function installPublicationApi(page: Page) {
   });
 }
 
+async function publishEmployeeViewer(page: Page) {
+  const publish = page.getByRole("button", { name: "Publish Employee Viewer" });
+  await publish.click();
+  const publishingCode = page.getByLabel("NEXUS admin code for publishing");
+  if (await publishingCode.isVisible()) {
+    await publishingCode.fill("admin-code");
+    await publish.click();
+  }
+}
+
 function syntheticTimesheet(
   description: string,
   sheetName = "Jul 26",
@@ -1490,7 +1500,7 @@ test("Previous FY Unknown carry clears the softlock and remains visible as Unkno
   token = await page.locator(".one-time-token code").innerText();
   expect(token).not.toBe(originalToken);
   await page.getByText(/I confirm this month is ready to publish/).click();
-  await page.getByRole("button", { name: "Publish Employee Viewer" }).click();
+  await publishEmployeeViewer(page);
   const link = await page
     .getByLabel("Encrypted employee-view link")
     .inputValue();
@@ -1541,7 +1551,7 @@ test("Employee Viewer excludes closed and expired carry lifecycles while retaini
     .click();
   const token = await page.locator(".one-time-token code").innerText();
   await page.getByText(/I confirm this month is ready to publish/).click();
-  await page.getByRole("button", { name: "Publish Employee Viewer" }).click();
+  await publishEmployeeViewer(page);
   const link = await page
     .getByLabel("Encrypted employee-view link")
     .inputValue();
@@ -1832,7 +1842,7 @@ test("TPC workbook persists, reviews one item at a time, and publishes only outs
     .click();
   const token = await page.locator(".one-time-token code").innerText();
   await page.getByText(/I confirm this month is ready to publish/).click();
-  await page.getByRole("button", { name: "Publish Employee Viewer" }).click();
+  await publishEmployeeViewer(page);
   const link = await page
     .getByLabel("Encrypted employee-view link")
     .inputValue();
@@ -1874,7 +1884,7 @@ test("encrypted employee publication rejects the wrong token and opens with the 
     .click();
   const token = await page.locator(".one-time-token code").innerText();
   await page.getByText(/I confirm this month is ready to publish/).click();
-  await page.getByRole("button", { name: "Publish Employee Viewer" }).click();
+  await publishEmployeeViewer(page);
   const link = await page
     .getByLabel("Encrypted employee-view link")
     .inputValue();
