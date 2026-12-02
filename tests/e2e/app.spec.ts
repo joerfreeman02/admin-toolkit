@@ -1913,9 +1913,11 @@ test("encrypted employee publication rejects the wrong token and opens with the 
   await expect(page.getByText(/Training|Holiday|Sick Leave/)).toHaveCount(0);
   expect(
     await page.evaluate(() =>
-      localStorage.getItem("eas-employee-viewer-token-v1"),
+      JSON.parse(
+        localStorage.getItem("eas-employee-viewer-keyring-v2") ?? "[]",
+      ),
     ),
-  ).toBe(token);
+  ).toContain(token);
 });
 
 test("NEXUS 1.0.2 encrypted publications show relevant historical colleague hours without changing personal totals", async ({
