@@ -725,7 +725,7 @@ test("landing, public viewer and production build information are available", as
   await expect(unallocated).not.toHaveAttribute("open", "");
   await unallocated.getByText("Show unallocated TPCs").click();
   await expect(page.getByText(/tell the Office Manager/)).toBeVisible();
-  await page.getByRole("button", { name: /NEXUS 1.0.2/ }).click();
+  await page.getByRole("button", { name: /NEXUS 1.0.3/ }).click();
   await expect(page.getByText("Build information")).toBeVisible();
   await expect(page.getByText("TIME 1.0.0", { exact: true })).toBeVisible();
 });
