@@ -554,6 +554,9 @@ async function configureAdmin(
     .click();
   await page.getByLabel("Access code").fill("admin-code");
   await page.getByRole("button", { name: "Unlock NEXUS" }).click();
+  await expect(
+    page.getByText(/Add the month's files, review anything NEXUS/),
+  ).toBeVisible();
   await page.evaluate(() => {
     localStorage.setItem(
       "eas-admin-employee-register-v1",
